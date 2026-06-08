@@ -1,0 +1,8 @@
+{
+  "name": "WealthMind: Passive Income Architect",
+  "description": "An AI-powered financial strategist that helps you ideate, plan, and execute passive income streams while alleviating financial stress through deep reasoning and mindset coaching.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

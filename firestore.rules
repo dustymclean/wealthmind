@@ -1,0 +1,126 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Global Safety Net - Deny all requests by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive Security Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Schema Validation Rules
+    function isValidIdea(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.title is string && data.title.size() <= 200
+        && data.description is string && data.description.size() <= 2000
+        && data.difficulty in ["Low", "Medium", "High"]
+        && data.estimatedMonthlyIncome is string && data.estimatedMonthlyIncome.size() <= 50
+        && data.initialInvestment is string && data.initialInvestment.size() <= 50
+        && data.timeToLaunch is string && data.timeToLaunch.size() <= 100
+        && data.tags is list && data.tags.size() <= 20
+        && data.userId is string && data.userId.size() <= 128
+        && data.createdAt is string;
+    }
+
+    function isValidPlan(data) {
+      return data.ideaId is string && data.ideaId.size() <= 128
+        && data.title is string && data.title.size() <= 200
+        && data.executiveSummary is string && data.executiveSummary.size() <= 4000
+        && data.stepByStep is list && data.stepByStep.size() <= 50
+        && data.resourceList is list && data.resourceList.size() <= 50
+        && data.riskMitigation is string && data.riskMitigation.size() <= 4000
+        && data.scalabilityStrategy is string && data.scalabilityStrategy.size() <= 4000
+        && data.userId is string && data.userId.size() <= 128
+        && data.createdAt is string;
+    }
+
+    function isValidPortfolio(data) {
+      return data.riskProfile is string && data.riskProfile.size() <= 50
+        && data.allocatedCapital is number && data.allocatedCapital > 0
+        && data.expectedAnnualYield is number
+        && data.expectedMonthlyIncome is number
+        && data.assets is list && data.assets.size() <= 100
+        && data.riskAssessment is string && data.riskAssessment.size() <= 4000
+        && data.rebalancingStrategy is string && data.rebalancingStrategy.size() <= 4000
+        && data.userId is string && data.userId.size() <= 128
+        && data.createdAt is string;
+    }
+
+    function isValidCampaign(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.topic is string && data.topic.size() <= 200
+        && data.keywords is list && data.keywords.size() <= 50
+        && data.targetAudience is string && data.targetAudience.size() <= 500
+        && data.headline is string && data.headline.size() <= 200
+        && data.seoMetaTitle is string && data.seoMetaTitle.size() <= 200
+        && data.seoDescription is string && data.seoDescription.size() <= 2000
+        && data.suggestedTags is list && data.suggestedTags.size() <= 30
+        && data.generatedArticle is string && data.generatedArticle.size() <= 10000
+        && data.platformDistribution is map
+        && data.monetizationSetup is map
+        && data.userId is string && data.userId.size() <= 128
+        && data.createdAt is string;
+    }
+
+    function isValidNote(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.title is string && data.title.size() <= 200
+        && data.content is string && data.content.size() <= 10000
+        && data.tags is list && data.tags.size() <= 20
+        && data.source is string && data.source.size() <= 100
+        && data.userId is string && data.userId.size() <= 128
+        && data.createdAt is string;
+    }
+
+    // Collection Level Restrictions
+    match /users/{userId}/saved_ideas/{ideaId} {
+      allow read, delete: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidIdea(incoming()) && incoming().userId == userId && isValidId(ideaId);
+      allow update: if isOwner(userId) && isValidIdea(incoming()) && incoming().userId == userId && incoming().id == existing().id;
+    }
+
+    match /users/{userId}/saved_plans/{planId} {
+      allow read, delete: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidPlan(incoming()) && incoming().userId == userId && isValidId(planId);
+      allow update: if isOwner(userId) && isValidPlan(incoming()) && incoming().userId == userId && incoming().ideaId == existing().ideaId;
+    }
+
+    match /users/{userId}/saved_portfolios/{portfolioId} {
+      allow read, delete: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidPortfolio(incoming()) && incoming().userId == userId && isValidId(portfolioId);
+      allow update: if isOwner(userId) && isValidPortfolio(incoming()) && incoming().userId == userId;
+    }
+
+    match /users/{userId}/saved_campaigns/{campaignId} {
+      allow read, delete: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidCampaign(incoming()) && incoming().userId == userId && isValidId(campaignId);
+      allow update: if isOwner(userId) && isValidCampaign(incoming()) && incoming().userId == userId && incoming().id == existing().id;
+    }
+
+    match /users/{userId}/knowledge_base/{noteId} {
+      allow read, delete: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidNote(incoming()) && incoming().userId == userId && isValidId(noteId);
+      allow update: if isOwner(userId) && isValidNote(incoming()) && incoming().userId == userId && incoming().id == existing().id;
+    }
+  }
+}
